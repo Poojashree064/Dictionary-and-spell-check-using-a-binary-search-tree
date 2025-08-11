@@ -1,0 +1,183 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include<math.h>
+
+#define WORD_SIZE 100
+#define DEF_SIZE 256
+
+typedef struct BSTNode {
+    char word[WORD_SIZE];
+    char definition[DEF_SIZE];
+    struct BSTNode* left;
+    struct BSTNode* right;
+} BSTNode;
+
+
+
+BSTNode* createNode(char* word, char* definition) {
+    BSTNode* newNode = (BSTNode*)malloc(sizeof(BSTNode));
+    strcpy(newNode->word, word);
+    strcpy(newNode->definition, definition);
+    newNode->left = newNode->right = NULL;
+    return newNode;
+}
+
+BSTNode* insert(BSTNode* root, char* word, char* definition) {
+    if (root == NULL) {
+        return createNode(word, definition);
+    }
+    if (strcmp(word, root->word) < 0) {
+        root->left = insert(root->left, word, definition);
+    } else if (strcmp(word, root->word) > 0) {
+        root->right = insert(root->right, word, definition);
+    }
+    return root;
+}
+BSTNode* search(BSTNode* root, char* word) {
+    if (root == NULL || strcmp(root->word, word) == 0) {
+        return root;
+    }
+    if (strcmp(word, root->word) < 0) {
+        return search(root->left, word);
+    }
+    return search(root->right, word);
+}
+
+
+
+
+void inorderTraversal(BSTNode* root, char result[][WORD_SIZE], int* index) {
+    if (root != NULL) {
+        inorderTraversal(root->left, result, index);
+        strcpy(result[(*index)++], root->word);
+        inorderTraversal(root->right, result, index);
+    }
+}
+
+
+
+int checkSpelling(BSTNode* root, char* word) {
+    BSTNode* node = search(root, word);
+    return node != NULL;
+}
+
+int editDistance(const char* word1, const char* word2) {
+    int len1 = strlen(word1);
+    int len2 = strlen(word2);
+    int dp[len1 + 1][len2 + 1];
+
+    for (int i = 0; i <= len1; i++) {
+        for (int j = 0; j <= len2; j++) {
+            if (i == 0) {
+                dp[i][j] = j;
+            } else if (j == 0) {
+                dp[i][j] = i;
+            } else if (word1[i - 1] == word2[j - 1]) {
+                dp[i][j] = dp[i - 1][j - 1];
+            } else {
+                dp[i][j] = 1 + fmin(dp[i - 1][j], fmin(dp[i][j - 1], dp[i - 1][j - 1]));
+            }
+        }
+    }
+    return dp[len1][len2];
+}
+
+void suggestWords(BSTNode* root, char* word, char suggestions[][WORD_SIZE], int* numSuggestions, int maxSuggestions) {
+    char allWords[1000][WORD_SIZE];
+    int index = 0;
+    inorderTraversal(root, allWords, &index);
+
+    int distances[index];
+    for (int i = 0; i < index; i++) {
+        distances[i] = editDistance(word, allWords[i]);
+    }
+
+    for (int i = 0; i < maxSuggestions; i++) {
+        int minIndex = -1;
+        for (int j = 0; j < index; j++) {
+            if (distances[j] >= 0 && (minIndex == -1 || distances[j] < distances[minIndex])) {
+                minIndex = j;
+            }
+        }
+        if (minIndex != -1) {
+            strcpy(suggestions[(*numSuggestions)++], allWords[minIndex]);
+            distances[minIndex] = -1;
+        }
+    }
+}
+
+
+void menu() {
+    printf("\nDictionary Menu:\n");
+    printf("1. Add a word\n");
+    printf("2. Search for a word\n");
+    printf("3. Check spelling\n");
+    printf("4. Exit\n");
+    printf("Enter your choice: ");
+}
+
+int main() {
+    BSTNode* dictionary = NULL;
+    int choice;
+    char word[WORD_SIZE];
+    char definition[DEF_SIZE];
+
+    while (1) {
+        menu();
+        scanf("%d", &choice);
+        getchar();  // consume newline
+
+        switch (choice) {
+            case 1:
+                printf("Enter word: ");
+                fgets(word, WORD_SIZE, stdin);
+                word[strcspn(word, "\n")] = 0;  // remove newline
+                printf("Enter definition: ");
+                fgets(definition, DEF_SIZE, stdin);
+                definition[strcspn(definition, "\n")] = 0;  // remove newline
+                dictionary = insert(dictionary, word, definition);
+                printf("Word '%s' added successfully!\n", word);
+                break;
+
+            case 2:
+                printf("Enter word to search: ");
+                fgets(word, WORD_SIZE, stdin);
+                word[strcspn(word, "\n")] = 0;  // remove newline
+                BSTNode* node = search(dictionary, word);
+                if (node) {
+                    printf("Word: %s, Definition: %s\n", node->word, node->definition);
+                } else {
+                    printf("Word not found.\n");
+                }
+                break;
+
+            case 3:
+                printf("Enter word to check: ");
+                fgets(word, WORD_SIZE, stdin);
+                word[strcspn(word, "\n")] = 0;  // remove newline
+                if (checkSpelling(dictionary, word)) {
+                    printf("Word '%s' is correct.\n", word);
+                } else {
+                    printf("Word not found. Did you mean:\n");
+                    char suggestions[3][WORD_SIZE];
+                    int numSuggestions = 0;
+                    suggestWords(dictionary, word, suggestions, &numSuggestions, 3);
+                    for (int i = 0; i < numSuggestions; i++) {
+                        printf("- %s\n", suggestions[i]);
+                    }
+                }
+                break;
+
+            case 4:
+                exit(0);
+                break;
+
+            default:
+                printf("Invalid choice. Please try again.\n");
+                break;
+        }
+    }
+
+    return 0;
+}
